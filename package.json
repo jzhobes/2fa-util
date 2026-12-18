@@ -34,6 +34,7 @@
     "lint": "eslint *.js --format stylish",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js"
   },
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   }
