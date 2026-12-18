@@ -1,4 +1,3 @@
-const {authenticator} = require('otplib');
 const {generateSecret, generate, verify} = require('./index');
 
 describe('2fa-util', () => {
@@ -16,13 +15,13 @@ describe('2fa-util', () => {
     });
 
     it('does not specify the issuer in the otpauth url if not provided', async () => {
-      const {otpauth} = await generateSecret('foobar');
-      expect(otpauth).toMatch(/otpauth:\/\/totp\/foobar:foobar\?secret=(.+)&period=30&digits=6&algorithm=SHA1/);
+      const {otpauth, secret} = await generateSecret('foobar');
+      expect(otpauth).toBe(`otpauth://totp/foobar?secret=${secret}`);
     });
 
     it('trims the provided label and issuer values in the otpauth', async () => {
-      const {otpauth} = await generateSecret('  bar  ', '  foo  ');
-      expect(otpauth).toMatch(/otpauth:\/\/totp\/foo:bar\?secret=(.+)&period=30&digits=6&algorithm=SHA1&issuer=foo/);
+      const {otpauth, secret} = await generateSecret('  bar  ', '  foo  ');
+      expect(otpauth).toBe(`otpauth://totp/foo:bar?secret=${secret}&issuer=foo`);
     });
 
     it('returns the QR code as an encoded base64 data uri string', async () => {
@@ -46,20 +45,23 @@ describe('2fa-util', () => {
       expect(verify(token, secret)).toBe(true);
     });
 
-    it('accepts custom options', async () => {
-      const {secret} = await generateSecret('bar', 'foo');
-      // Generate a token with a custom step of 60 seconds
-      const token = authenticator.create({
-        ...authenticator.allOptions(),
-        step: 60,
-      }).generate(secret);
+    it('supports legacy 10-byte secrets', () => {
+      const secret = 'JBSWY3DPEHPK3PXP';
+      expect(verify(generate(secret), secret)).toBe(true);
+    });
 
-      // Verify should PASS with the correct option
-      expect(verify(token, secret, {step: 60})).toBe(true);
+    it('rejects malformed tokens', () => {
+      expect(verify('abc123', 'JBSWY3DPEHPK3PXP')).toBe(false);
+      expect(verify('123', 'JBSWY3DPEHPK3PXP')).toBe(false);
+    });
 
-      // Verify should FAIL with the default option (step: 30)
-      // This confirms that the options are actually being used
-      expect(verify(token, secret)).toBe(false);
+    it('matches RFC 6238 at 59 seconds and respects custom steps and windows', () => {
+      const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+      const options = {digits: 8, epoch: 59000};
+      expect(verify('94287082', secret, options)).toBe(true);
+      expect(verify('94287082', secret, {...options, step: 60})).toBe(false);
+      expect(verify('94287082', secret, {...options, step: 60, window: [0, 1]})).toBe(true);
+      expect(verify('94287082', secret, {...options, epoch: 61000, window: 1})).toBe(true);
     });
   });
 });

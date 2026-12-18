@@ -28,9 +28,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Libraries -->
-    <script src="https://cdn.jsdelivr.net/npm/@otplib/preset-browser@12.0.1/buffer.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@otplib/preset-browser@12.0.1/index.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/otplib@13.6.0/dist/index.global.js"></script>
 
     <style>
         :root {
@@ -436,7 +434,7 @@
                         <input type="text" id="issuer" value="My Application" placeholder="e.g. Acme Corp">
                     </div>
 
-                    <button class="action-btn" onclick="generateNewSecret()">Generate Secret Key</button>
+                    <button class="action-btn" id="generate-secret">Generate Secret Key</button>
 
                     <div class="qr-container">
                         <p id="placeholder-text" style="color: var(--text-secondary); font-size: 0.9rem;">QR Code will appear here</p>
@@ -462,7 +460,7 @@
                         <input type="text" id="token" placeholder="000 000" maxlength="6" style="letter-spacing: 2px; font-size: 1.1rem; text-align: center; font-family: 'Monaco', monospace;">
                     </div>
 
-                    <button class="action-btn" onclick="verifyToken()">Verify Token</button>
+                    <button class="action-btn" id="verify-token">Verify Token</button>
 
                     <div id="status-box" class="status-box"></div>
 
@@ -484,24 +482,20 @@
         </div>
     </footer>
 
-    <script>
-        // Initialize otplib
-        const { authenticator } = window.otplib;
+    <script type="module">
+        import QRCode from 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm';
+
         let currentSecret = '';
 
         async function generateNewSecret() {
             const label = document.getElementById('userLabel').value || 'User';
             const issuer = document.getElementById('issuer').value || 'App';
 
-            // Generate Secret
-            currentSecret = authenticator.generateSecret();
-
-            // Generate OTPAuth URL
-            const otpauth = authenticator.keyuri(label, issuer, currentSecret);
-
-            // Generate QR Code
             try {
+                const secret = otplib.generateSecret();
+                const otpauth = otplib.generateURI({ label, issuer, secret });
                 const dataUrl = await QRCode.toDataURL(otpauth);
+                currentSecret = secret;
 
                 // Update UI
                 const img = document.getElementById('qr-image');
@@ -531,13 +525,13 @@
             }
 
             const token = document.getElementById('token').value.replace(/\s/g, '');
-            if (!token || token.length !== 6) {
+            if (!/^\d{6}$/.test(token)) {
                 alert('Please enter a valid 6-digit token');
                 return;
             }
 
             try {
-                const isValid = authenticator.verify({ token, secret: currentSecret });
+                const { valid: isValid } = otplib.verifySync({ token, secret: currentSecret });
                 const statusBox = document.getElementById('status-box');
 
                 statusBox.style.display = 'block';
@@ -594,7 +588,9 @@
         themeToggle.addEventListener('click', toggleTheme);
 
         // Generate one on load
-        window.addEventListener('load', generateNewSecret);
+        document.getElementById('generate-secret').addEventListener('click', generateNewSecret);
+        document.getElementById('verify-token').addEventListener('click', verifyToken);
+        generateNewSecret();
     </script>
 </body>
 </html>

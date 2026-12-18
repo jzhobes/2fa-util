@@ -1,8 +1,11 @@
-const {authenticator} = require('otplib');
+const {createGuardrails, generateSecret: createSecret, generateSync, generateURI, verifySync} = require('otplib');
 const {toDataURL} = require('qrcode');
 
+// v12 generated 10-byte secrets. Keep existing enrollments working.
+const guardrails = createGuardrails({MIN_SECRET_BYTES: 10});
+
 /**
- * Generates the base32 encoded hex secret key along with QR code as an encoded image URI.
+ * Generates the base32 encoded secret key along with QR code as an encoded image URI.
  *
  * @param {string} label
  * @param {string} [issuer]
@@ -17,8 +20,8 @@ async function generateSecret(label, issuer) {
     throw new Error('Invalid issuer.');
   }
 
-  const secret = authenticator.generateSecret();
-  const otpauth = authenticator.keyuri(trimmedLabel, (issuer || '').trim(), secret);
+  const secret = createSecret();
+  const otpauth = generateURI({label: trimmedLabel, issuer: (issuer || '').trim(), secret});
   return {
     qrcode: (await toDataURL(otpauth)),
     otpauth,
@@ -36,10 +39,25 @@ function verify(token, secret, options = {}) {
   if (options && typeof options !== 'object') {
     throw new Error('Invalid options.');
   }
-  return authenticator.create({
-    ...authenticator.allOptions(),
-    ...options,
-  }).verify({token, secret});
+  const {step = 30, window = 0, epoch, digits = 6, algorithm} = options || {};
+  if (typeof token !== 'string' || token.length !== digits || !/^\d+$/.test(token)) {
+    return false;
+  }
+
+  // v12 used milliseconds for epoch and steps for window. v13 uses seconds for both.
+  const epochTolerance = Array.isArray(window)
+    ? window.map(value => value * step)
+    : window * step;
+  return verifySync({
+    token,
+    secret,
+    guardrails,
+    period: step,
+    epoch: epoch === undefined ? undefined : Math.floor(epoch / 1000),
+    epochTolerance,
+    digits,
+    algorithm,
+  }).valid;
 }
 
 /**
@@ -49,7 +67,7 @@ function verify(token, secret, options = {}) {
  * @return {string}
  */
 function generate(secret) {
-  return authenticator.generate(secret);
+  return generateSync({secret, guardrails});
 }
 
 module.exports = {

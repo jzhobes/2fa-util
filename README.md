@@ -13,9 +13,11 @@ A lightweight, robust Node.js utility for generating Two-Factor Authentication (
 *   **Easy Setup**: Generate a secret and QR code in one function call.
 *   **Standard Compatible**: Works with any RFC 6238 compliant authenticator app.
 *   **Flexible Verification**: Supports custom windows, steps, and other `otplib` options.
-*   **Zero-Dependency (Runtime)**: Bundles necessary logic efficiently (uses `otplib` and `qrcode` under the hood).
+*   **Runtime dependencies** include `otplib` and `qrcode`.
 
 ## Installation
+
+Requires Node.js 20.19+ on the 20.x line or Node.js 22.12+.
 
 ```bash
 npm install 2fa-util
@@ -47,11 +49,11 @@ const { generateSecret, verify } = require('2fa-util');
 
 ### Advanced Verification (Custom Options)
 
-You can pass standard `otplib` options to the `verify` function, such as `window` (for clock drift) or `step`.
+Use `step` to set the token lifetime in seconds. Set `window` to the number of steps allowed on either side of the current time, or use `[past, future]` for different limits.
 
 ```javascript
 const isValid = verify(token, secret, {
-    window: 1, // Allow 1 step before/after (approx +/- 30sec)
+    window: 1, // Allow 1 step before/after (±60 seconds here)
     step: 60   // Custom step size in seconds
 });
 ```
@@ -75,7 +77,7 @@ Verifies a TOTP token against a secret.
 
 *   **token** `(string)`: The 6-digit token provided by the user.
 *   **secret** `(string)`: The user's stored secret key.
-*   **options** `(Object, optional)`: Configuration object passed to `otplib`.
+*   **options** `(Object, optional)`: Supports `step`, `window`, `digits`, `algorithm`, and `epoch` (Unix time in milliseconds).
 *   **Returns**: `boolean` (`true` if valid, `false` otherwise).
 
 ### `generate(secret)`
@@ -95,7 +97,7 @@ cd 2fa-util
 npm install
 ```
 
-Run tests:
+Use Node.js 24.9+ to run the Jest suite.
 
 ```bash
 npm test
